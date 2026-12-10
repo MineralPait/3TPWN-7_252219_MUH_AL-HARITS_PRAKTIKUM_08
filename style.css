@@ -297,3 +297,9 @@ button:hover {
 .sidebar .form-buku button {
     width: 100%;
 }
+
+.sidebar li a.aktif {
+    background-color: #eef2ff;
+    color: #4f46e5;
+    font-weight: 700;
+}

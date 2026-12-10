@@ -1,115 +1,125 @@
 
 <?php
-
-// Memanggil fungsi PHP
+require __DIR__ . "/auth.php";
+require __DIR__ . "/koneksi.php";
 require __DIR__ . "/fungsi.php";
 
 $judulHalaman = "Katalog Buku";
-$pesan = "";
+$pesanError = "";
+$pesan = isset($_GET["berhasil"])
+    ? "Buku berhasil ditambahkan."
+    : "";
 $kelasPesan = "pesan-sukses";
 
-$kategori = [
-    1 => "Pemrograman",
-    2 => "Novel",
-    3 => "Sejarah",
-    4 => "Pengembangan Diri"
-];
+$kategoriId = (int)($_GET["kategori"] ?? 0);
+$kategoriAktif = $kategoriId;
+$kataCari = trim($_GET["cari"] ?? "");
+$urut = $_GET["urut"] ?? "judul";
 
-// Data buku
-$buku = [
-    [
-        "judul" => "Clean Code",
-        "penulis" => "Robert C. Martin",
-        "kategori" => 1,
-        "tahun" => 2008,
-        "stok" => 5
-    ],
-    [
-        "judul" => "Laskar Pelangi",
-        "penulis" => "Andrea Hirata",
-        "kategori" => 2,
-        "tahun" => 2005,
-        "stok" => 4
-    ],
-    [
-        "judul" => "Bumi Manusia",
-        "penulis" => "Pramoedya Ananta Toer",
-        "kategori" => 2,
-        "tahun" => 1980,
-        "stok" => 0
-    ],
-    [
-        "judul" => "Sapiens",
-        "penulis" => "Yuval Noah Harari",
-        "kategori" => 3,
-        "tahun" => 2011,
-        "stok" => 3
-    ],
-    [
-        "judul" => "Atomic Habits",
-        "penulis" => "James Clear",
-        "kategori" => 4,
-        "tahun" => 2018,
-        "stok" => 6
-    ]
-];
+// Validasi pilihan sorting
+if (!in_array($urut, ["judul", "tahun", "stok"], true)) {
+    $urut = "judul";
+}
 
-// Memproses form tambah buku
-if (isset($_POST["simpan"])) {
+// Proses tambah buku
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["simpan"])) {
 
-    $judulBaru = trim($_POST["judul"] ?? "");
-    $penulisBaru = trim($_POST["penulis"] ?? "");
+    $judul = trim($_POST["judul"] ?? "");
+    $penulis = trim($_POST["penulis"] ?? "");
+    $kategoriBaru = (int)($_POST["kategori"] ?? 0);
+    $tahun = (int)($_POST["tahun"] ?? 0);
+    $stok = (int)($_POST["stok"] ?? -1);
+    $rak = trim($_POST["rak"] ?? "");
 
-    if ($judulBaru === "" || $penulisBaru === "") {
+    if ($judul === "" || $penulis === "" || $rak === "") {
+        $pesan = "Judul, penulis, dan rak wajib diisi.";
+        $kelasPesan = "pesan-error";
 
-        $pesan = "Judul dan penulis wajib diisi.";
+    } elseif ($tahun < 1900 || $tahun > 2026 || $stok < 0) {
+        $pesan = "Tahun atau stok tidak valid.";
         $kelasPesan = "pesan-error";
 
     } else {
+        $stmt = mysqli_prepare(
+            $koneksi,
+            "INSERT INTO buku
+            (judul, penulis, kategori_id, tahun, stok, rak)
+            VALUES (?, ?, ?, ?, ?, ?)"
+        );
 
-        $buku[] = [
-            "judul" => $judulBaru,
-            "penulis" => $penulisBaru,
-            "kategori" => (int) ($_POST["kategori"] ?? 1),
-            "tahun" => (int) ($_POST["tahun"] ?? 0),
-            "stok" => (int) ($_POST["stok"] ?? 0)
-        ];
+        mysqli_stmt_bind_param(
+            $stmt,
+            "ssiiis",
+            $judul,
+            $penulis,
+            $kategoriBaru,
+            $tahun,
+            $stok,
+            $rak
+        );
 
-        $pesan = "Buku ditambahkan: " .
-            htmlspecialchars($judulBaru) . ".";
+        mysqli_stmt_execute($stmt);
+
+        header("Location: index.php?berhasil=1");
+        exit;
     }
 }
 
-// Mengambil kata kunci pencarian
-$kataCari = $_GET["cari"] ?? "";
+// Mengambil data dari database
+try {
+    $kategori = ambilKategori($koneksi);
 
-// Menyaring data buku
-$hasil = cariBuku($buku, $kataCari);
+    if ($kataCari !== "") {
+        $buku = cariBuku($koneksi, $kataCari, $kategoriId, $urut);
+    } else {
+        $buku = ambilBuku($koneksi, $kategoriId, $urut);
+    }
 
-// Memanggil header
+    $ringkasan = ringkasanBuku($koneksi);
+
+} catch (mysqli_sql_exception $e) {
+
+    error_log("Query gagal: " . $e->getMessage());
+
+    $kategori = [];
+    $buku = [];
+
+    $ringkasan = [
+        "jumlah_judul" => 0,
+        "total_stok" => 0
+    ];
+
+    $pesanError = "Data buku sedang tidak dapat ditampilkan.";
+}
+
 require __DIR__ . "/partials/header.php";
 ?>
 
 <main class="konten">
 
-    <h1><?= $judulHalaman ?></h1>
-
-    <p class="ringkas">
-        Menampilkan <?= count($hasil) ?>
-        dari <?= count($buku) ?> judul.
-    </p>
+    <h1><?= htmlspecialchars($judulHalaman) ?></h1>
 
     <?php if ($pesan !== ""): ?>
         <p class="<?= $kelasPesan ?>">
-            <?= $pesan ?>
+            <?= htmlspecialchars($pesan) ?>
         </p>
     <?php endif; ?>
 
-    <?php if (count($hasil) === 0): ?>
+    <p class="ringkas">
+        Menampilkan <?= count($buku) ?> dari
+        <?= (int)$ringkasan["jumlah_judul"] ?> judul.
+    </p>
+
+    <?php if ($pesanError !== ""): ?>
+
+        <p class="pesan-error">
+            <?= htmlspecialchars($pesanError) ?>
+        </p>
+
+    <?php elseif (count($buku) === 0): ?>
 
         <p class="ringkas">
-            Tidak ada buku yang cocok dengan kata kunci
-            "<?= htmlspecialchars($kataCari) ?>".
+            Belum ada buku pada kategori ini.
         </p>
 
     <?php else: ?>
@@ -127,35 +137,30 @@ require __DIR__ . "/partials/header.php";
                     <th>Kategori</th>
                     <th>Tahun</th>
                     <th>Stok</th>
+                    <th>Rak</th>
                 </tr>
             </thead>
 
             <tbody>
 
-                <?php foreach ($hasil as $b): ?>
+                <?php foreach ($buku as $b): ?>
 
                     <tr>
-                        <td>
-                            <?= htmlspecialchars($b["judul"]) ?>
-                        </td>
+                        <td><?= htmlspecialchars($b["judul"]) ?></td>
+
+                        <td><?= htmlspecialchars($b["penulis"]) ?></td>
+
+                        <td><?= htmlspecialchars($b["kategori"]) ?></td>
+
+                        <td><?= labelTahun((int)$b["tahun"]) ?></td>
 
                         <td>
-                            <?= htmlspecialchars($b["penulis"]) ?>
-                        </td>
-
-                        <td>
-                            <?= htmlspecialchars($kategori[$b["kategori"]]) ?>
-                        </td>
-
-                       <td>
-                             <?= labelTahun((int) $b["tahun"]) ?>
-                        </td>
-
-                        <td>
-                            <?= $b["stok"] ?>
+                            <?= (int)$b["stok"] ?>
                             &middot;
-                            <?= labelStok((int) $b["stok"]) ?>
+                            <?= labelStok((int)$b["stok"]) ?>
                         </td>
+
+                        <td><?= htmlspecialchars($b["rak"]) ?></td>
                     </tr>
 
                 <?php endforeach; ?>
@@ -169,9 +174,6 @@ require __DIR__ . "/partials/header.php";
 </main>
 
 <?php
-
-// Memanggil sidebar dan footer
 require __DIR__ . "/partials/sidebar.php";
 require __DIR__ . "/partials/footer.php";
-
 ?>
