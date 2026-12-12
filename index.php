@@ -4,25 +4,41 @@ require __DIR__ . "/auth.php";
 require __DIR__ . "/koneksi.php";
 require __DIR__ . "/fungsi.php";
 
+
 $judulHalaman = "Katalog Buku";
 $pesanError = "";
-$pesan = isset($_GET["berhasil"])
-    ? "Buku berhasil ditambahkan."
-    : "";
-$kelasPesan = "pesan-sukses";
+$status = $_GET["status"] ?? "";
+
+$teksStatus = [
+    "tambah" => ["Buku baru berhasil disimpan.", "pesan-sukses"],
+    "ubah" => ["Perubahan berhasil disimpan.", "pesan-sukses"],
+    "hapus" => ["Buku berhasil dihapus.", "pesan-sukses"],
+    "tidak-ada" => ["Buku yang diminta tidak ditemukan.", "pesan-error"],
+    "token" => ["Token formulir tidak sah.", "pesan-error"]
+];
+
+$pesan = "";
+$kelasPesan = "";
+
+if (isset($teksStatus[$status])) {
+    [$pesan, $kelasPesan] = $teksStatus[$status];
+}
 
 $kategoriId = (int)($_GET["kategori"] ?? 0);
 $kategoriAktif = $kategoriId;
 $kataCari = trim($_GET["cari"] ?? "");
 $urut = $_GET["urut"] ?? "judul";
 
-// Validasi pilihan sorting
 if (!in_array($urut, ["judul", "tahun", "stok"], true)) {
     $urut = "judul";
 }
 
-// Proses tambah buku
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["simpan"])) {
+
+        if (!tokenSah()) {
+        header("Location: index.php?status=token");
+        exit;
+    }
 
     $judul = trim($_POST["judul"] ?? "");
     $penulis = trim($_POST["penulis"] ?? "");
@@ -60,12 +76,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["simpan"])) {
 
         mysqli_stmt_execute($stmt);
 
-        header("Location: index.php?berhasil=1");
+        header("Location: index.php?status=tambah");
         exit;
     }
 }
 
-// Mengambil data dari database
 try {
     $kategori = ambilKategori($koneksi);
 
@@ -138,6 +153,7 @@ require __DIR__ . "/partials/header.php";
                     <th>Tahun</th>
                     <th>Stok</th>
                     <th>Rak</th>
+                    <th>Aksi</th>
                 </tr>
             </thead>
 
@@ -161,6 +177,34 @@ require __DIR__ . "/partials/header.php";
                         </td>
 
                         <td><?= htmlspecialchars($b["rak"]) ?></td>
+
+                        <td class="aksi">
+
+                            <a href="ubah.php?id=<?= (int)$b["id"] ?>">
+                                Ubah
+                            </a>
+
+                            <form action="hapus.php" method="post" class="form-hapus">
+
+                                <input
+                                    type="hidden"
+                                    name="id"
+                                    value="<?= (int)$b["id"] ?>"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="token"
+                                    value="<?= htmlspecialchars(tokenCsrf()) ?>"
+                                >
+
+                                <button type="submit" class="tombol-bahaya">
+                                    Hapus
+                                </button>
+
+                            </form>
+
+                        </td>
                     </tr>
 
                 <?php endforeach; ?>

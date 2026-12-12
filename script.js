@@ -1,11 +1,9 @@
-// 1. Ambil elemen yang dibutuhkan
 const isiTabel = document.getElementById("isiTabel");
 const daftarBuku = document.querySelector(".tabel-data tbody");
 const inputCari = document.getElementById("cari");
 const totalBuku = document.getElementById("totalBuku");
 const terpilih = document.getElementById("terpilih");
 
-// 2. Hitung baris yang tampil, jadi total ikut berubah di sidebar
 function perbaruiTotal() {
     const baris = isiTabel.querySelectorAll("tr:not([hidden])");
     totalBuku.textContent = "Total judul: " + baris.length;
@@ -13,7 +11,6 @@ function perbaruiTotal() {
 
 perbaruiTotal();
 
-// 3. Cari judul saat pengguna mengetik
 inputCari.addEventListener("input", function () {
     const kata = inputCari.value.trim().toLowerCase();
     const semuaBaris = isiTabel.querySelectorAll("tr");
@@ -26,7 +23,6 @@ inputCari.addEventListener("input", function () {
     perbaruiTotal();
 });
 
-// 4. Sorot baris dan stok menipis lewat classList
 isiTabel.addEventListener("click", function (event) {
     const baris = event.target.closest("tr");
 
@@ -52,7 +48,6 @@ tombolMenipis.addEventListener("click", function () {
     }
 });
 
-// 5. Buat baris tabel dari sebuah array
 const formBuku = document.getElementById("formBuku");
 
 function buatBaris(data) {
@@ -67,7 +62,6 @@ function buatBaris(data) {
     return baris;
 }
 
-// 6. Ambil kolom isian dan kotak pesan
 const inputJudul = document.getElementById("judul");
 const inputPenulis = document.getElementById("penulis");
 const inputTahun = document.getElementById("tahun");
@@ -75,7 +69,6 @@ const inputStok = document.getElementById("stok");
 const kotakError = document.getElementById("pesanError");
 const pesanSukses = document.getElementById("pesanSukses");
 
-// 7. Periksa teks: kosong, panjang minimal, lalu duplikat
 function judulSudahAda(nilai) {
   const semuaBaris = isiTabel.querySelectorAll("tr");
 
@@ -118,7 +111,6 @@ function cekPenulis(nilai) {
   return "";
 }
 
-// 8. Periksa angka: bulat, lalu batas nilai
 function cekTahun(nilai) {
   const angka = Number(nilai);
   const tahunIni = new Date().getFullYear();
@@ -156,7 +148,6 @@ function cekStok(nilai) {
   return "";
 }
 
-// 9. Periksa semua kolom dengan satu loop
 function validasiForm() {
   const kolom = [
     { input: inputJudul, cek: cekJudul },
@@ -179,7 +170,6 @@ function validasiForm() {
   return daftarError;
 }
 
-// 10. Tampilkan pesan, tahan pengiriman bila ada error
 function tampilkanError(daftarError) {
   kotakError.innerHTML = "";
 

@@ -303,3 +303,12 @@ button:hover {
     color: #4f46e5;
     font-weight: 700;
 }
+
+.aksi {
+    white-space: nowrap;
+}
+
+.aksi form {
+    display: inline;
+    margin-left: 5px;
+}

@@ -76,6 +76,8 @@
     <h2>Tambah buku</h2>
 
     <form action="index.php" method="post" class="form-buku">
+        <input type="hidden" name="token"
+            value="<?= htmlspecialchars(tokenCsrf()) ?>">
 
         <p>
             <label for="judul">Judul</label>
